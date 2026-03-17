@@ -1,0 +1,762 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Arcade Vault</title>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Rajdhani:wght@400;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --neon-cyan: #00ffe7;
+      --neon-pink: #ff2d78;
+      --neon-yellow: #ffe600;
+      --neon-purple: #b400ff;
+      --neon-green: #39ff14;
+      --bg: #05040f;
+      --card-bg: #0d0b1e;
+      --card-border: #1e1a40;
+      --text: #e0deff;
+      --dim: #6a648a;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Rajdhani', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Scanline overlay */
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background: repeating-linear-gradient(
+        to bottom,
+        transparent 0px,
+        transparent 2px,
+        rgba(0,0,0,0.18) 2px,
+        rgba(0,0,0,0.18) 4px
+      );
+      pointer-events: none;
+      z-index: 9999;
+    }
+
+    /* Animated grid background */
+    body::after {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(0,255,231,0.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,255,231,0.04) 1px, transparent 1px);
+      background-size: 48px 48px;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* ─── HEADER ─── */
+    header {
+      position: relative;
+      z-index: 10;
+      text-align: center;
+      padding: 52px 20px 32px;
+    }
+
+    .logo-wrap {
+      display: inline-block;
+      position: relative;
+    }
+
+    .logo {
+      font-family: 'Press Start 2P', monospace;
+      font-size: clamp(22px, 5vw, 46px);
+      letter-spacing: 4px;
+      color: #fff;
+      text-shadow:
+        0 0 6px var(--neon-cyan),
+        0 0 20px var(--neon-cyan),
+        0 0 50px var(--neon-cyan),
+        0 0 100px rgba(0,255,231,0.3);
+      animation: flicker 6s infinite;
+    }
+
+    .logo span {
+      color: var(--neon-pink);
+      text-shadow:
+        0 0 6px var(--neon-pink),
+        0 0 20px var(--neon-pink),
+        0 0 50px var(--neon-pink);
+    }
+
+    .tagline {
+      margin-top: 14px;
+      font-size: 15px;
+      letter-spacing: 6px;
+      text-transform: uppercase;
+      color: var(--dim);
+      font-weight: 600;
+    }
+
+    .coin-row {
+      margin-top: 18px;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 9px;
+      color: var(--neon-yellow);
+      letter-spacing: 3px;
+      animation: blink 1.2s step-end infinite;
+    }
+
+    @keyframes blink {
+      50% { opacity: 0; }
+    }
+
+    @keyframes flicker {
+      0%, 95%, 100% { opacity: 1; }
+      96% { opacity: 0.85; }
+      97% { opacity: 1; }
+      98% { opacity: 0.7; }
+      99% { opacity: 1; }
+    }
+
+    /* ─── SEARCH & FILTER ─── */
+    .controls {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+      max-width: 1280px;
+      margin: 0 auto 36px;
+      padding: 0 24px;
+    }
+
+    .search-box {
+      flex: 1;
+      min-width: 200px;
+      background: var(--card-bg);
+      border: 1px solid var(--neon-cyan);
+      border-radius: 4px;
+      padding: 10px 16px;
+      color: var(--text);
+      font-family: 'Rajdhani', sans-serif;
+      font-size: 16px;
+      font-weight: 600;
+      outline: none;
+      box-shadow: 0 0 10px rgba(0,255,231,0.15), inset 0 0 8px rgba(0,255,231,0.05);
+      transition: box-shadow 0.2s;
+    }
+    .search-box::placeholder { color: var(--dim); }
+    .search-box:focus { box-shadow: 0 0 18px rgba(0,255,231,0.35), inset 0 0 8px rgba(0,255,231,0.1); }
+
+    .filter-btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .filter-btn {
+      background: transparent;
+      border: 1px solid var(--card-border);
+      color: var(--dim);
+      font-family: 'Rajdhani', sans-serif;
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      padding: 7px 16px;
+      border-radius: 3px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+    .filter-btn:hover, .filter-btn.active {
+      border-color: var(--neon-cyan);
+      color: var(--neon-cyan);
+      box-shadow: 0 0 10px rgba(0,255,231,0.2);
+    }
+    .filter-btn[data-cat="action"].active  { border-color: var(--neon-pink); color: var(--neon-pink); box-shadow: 0 0 10px rgba(255,45,120,0.2); }
+    .filter-btn[data-cat="sports"].active  { border-color: var(--neon-green); color: var(--neon-green); box-shadow: 0 0 10px rgba(57,255,20,0.2); }
+    .filter-btn[data-cat="racing"].active  { border-color: var(--neon-yellow); color: var(--neon-yellow); box-shadow: 0 0 10px rgba(255,230,0,0.2); }
+    .filter-btn[data-cat="idle"].active    { border-color: var(--neon-purple); color: var(--neon-purple); box-shadow: 0 0 10px rgba(180,0,255,0.2); }
+    .filter-btn[data-cat="adventure"].active { border-color: #ff8c00; color: #ff8c00; box-shadow: 0 0 10px rgba(255,140,0,0.2); }
+
+    /* ─── GAME GRID ─── */
+    .game-count {
+      position: relative;
+      z-index: 10;
+      max-width: 1280px;
+      margin: 0 auto 16px;
+      padding: 0 24px;
+      font-size: 13px;
+      letter-spacing: 2px;
+      color: var(--dim);
+      text-transform: uppercase;
+      font-weight: 600;
+    }
+
+    .grid {
+      position: relative;
+      z-index: 10;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 20px;
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 0 24px 80px;
+    }
+
+    /* ─── GAME CARD ─── */
+    .card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 6px;
+      overflow: hidden;
+      cursor: pointer;
+      transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s;
+      animation: cardIn 0.4s ease both;
+      position: relative;
+    }
+
+    @keyframes cardIn {
+      from { opacity: 0; transform: translateY(20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
+    .card:hover {
+      transform: translateY(-5px) scale(1.02);
+      border-color: var(--neon-cyan);
+      box-shadow: 0 0 24px rgba(0,255,231,0.2), 0 8px 32px rgba(0,0,0,0.5);
+    }
+
+    .card[data-cat="action"]:hover   { border-color: var(--neon-pink); box-shadow: 0 0 24px rgba(255,45,120,0.2), 0 8px 32px rgba(0,0,0,0.5); }
+    .card[data-cat="sports"]:hover   { border-color: var(--neon-green); box-shadow: 0 0 24px rgba(57,255,20,0.2), 0 8px 32px rgba(0,0,0,0.5); }
+    .card[data-cat="racing"]:hover   { border-color: var(--neon-yellow); box-shadow: 0 0 24px rgba(255,230,0,0.2), 0 8px 32px rgba(0,0,0,0.5); }
+    .card[data-cat="idle"]:hover     { border-color: var(--neon-purple); box-shadow: 0 0 24px rgba(180,0,255,0.2), 0 8px 32px rgba(0,0,0,0.5); }
+    .card[data-cat="adventure"]:hover { border-color: #ff8c00; box-shadow: 0 0 24px rgba(255,140,0,0.2), 0 8px 32px rgba(0,0,0,0.5); }
+
+    .card-thumb {
+      width: 100%;
+      height: 150px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 64px;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .card-thumb::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to bottom, transparent 50%, var(--card-bg) 100%);
+    }
+
+    .card-body {
+      padding: 14px 16px 16px;
+    }
+
+    .card-cat {
+      font-size: 10px;
+      letter-spacing: 2.5px;
+      text-transform: uppercase;
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+    [data-cat="action"]    .card-cat { color: var(--neon-pink); }
+    [data-cat="sports"]    .card-cat { color: var(--neon-green); }
+    [data-cat="racing"]    .card-cat { color: var(--neon-yellow); }
+    [data-cat="idle"]      .card-cat { color: var(--neon-purple); }
+    [data-cat="adventure"] .card-cat { color: #ff8c00; }
+    [data-cat="io"]        .card-cat { color: var(--neon-cyan); }
+    [data-cat="puzzle"]    .card-cat { color: #00c2ff; }
+
+    .card-title {
+      font-size: 18px;
+      font-weight: 700;
+      color: #fff;
+      line-height: 1.2;
+      margin-bottom: 8px;
+    }
+
+    .card-desc {
+      font-size: 13px;
+      color: var(--dim);
+      line-height: 1.5;
+      margin-bottom: 14px;
+    }
+
+    .play-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: transparent;
+      border: 1px solid currentColor;
+      padding: 7px 16px;
+      border-radius: 3px;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 8px;
+      letter-spacing: 1px;
+      cursor: pointer;
+      transition: all 0.2s;
+      text-transform: uppercase;
+    }
+
+    [data-cat="action"]    .play-btn { color: var(--neon-pink); }
+    [data-cat="sports"]    .play-btn { color: var(--neon-green); }
+    [data-cat="racing"]    .play-btn { color: var(--neon-yellow); }
+    [data-cat="idle"]      .play-btn { color: var(--neon-purple); }
+    [data-cat="adventure"] .play-btn { color: #ff8c00; }
+    [data-cat="io"]        .play-btn { color: var(--neon-cyan); }
+    [data-cat="puzzle"]    .play-btn { color: #00c2ff; }
+
+    .card:hover .play-btn {
+      background: currentColor;
+      color: var(--bg) !important;
+    }
+
+    /* ─── MODAL ─── */
+    #modal {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 1000;
+      background: rgba(0,0,0,0.95);
+      flex-direction: column;
+    }
+    #modal.open { display: flex; }
+
+    .modal-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 18px;
+      background: var(--card-bg);
+      border-bottom: 1px solid var(--card-border);
+      flex-shrink: 0;
+    }
+
+    .modal-title {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 11px;
+      color: var(--neon-cyan);
+      text-shadow: 0 0 10px var(--neon-cyan);
+      letter-spacing: 1px;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+    }
+
+    .modal-btn {
+      background: transparent;
+      border: 1px solid var(--card-border);
+      color: var(--dim);
+      font-family: 'Rajdhani', sans-serif;
+      font-weight: 700;
+      font-size: 13px;
+      letter-spacing: 1px;
+      padding: 6px 14px;
+      border-radius: 3px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .modal-btn:hover { border-color: var(--neon-cyan); color: var(--neon-cyan); }
+
+    .close-btn {
+      background: transparent;
+      border: 1px solid var(--neon-pink);
+      color: var(--neon-pink);
+      font-family: 'Press Start 2P', monospace;
+      font-size: 10px;
+      padding: 7px 14px;
+      border-radius: 3px;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .close-btn:hover { background: var(--neon-pink); color: var(--bg); }
+
+    #game-frame {
+      flex: 1;
+      width: 100%;
+      border: none;
+      background: #000;
+    }
+
+    /* ─── FOOTER ─── */
+    footer {
+      position: relative;
+      z-index: 10;
+      text-align: center;
+      padding: 20px;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 8px;
+      color: var(--dim);
+      letter-spacing: 2px;
+      border-top: 1px solid var(--card-border);
+    }
+
+    .hidden { display: none !important; }
+
+    /* Thumb backgrounds by category */
+    .bg-action    { background: linear-gradient(135deg, #1a0510, #3d0820); }
+    .bg-sports    { background: linear-gradient(135deg, #041a08, #0a3d12); }
+    .bg-racing    { background: linear-gradient(135deg, #1a1400, #3d3000); }
+    .bg-idle      { background: linear-gradient(135deg, #0e0020, #280040); }
+    .bg-adventure { background: linear-gradient(135deg, #1a0800, #3d2000); }
+    .bg-io        { background: linear-gradient(135deg, #001a18, #003d38); }
+    .bg-puzzle    { background: linear-gradient(135deg, #001a2e, #003d5c); }
+
+    /* ─── LOGIN SCREEN ─── */
+    #login-screen {
+      position: fixed; inset: 0; background: var(--bg); z-index: 99999;
+      display: flex; align-items: center; justify-content: center;
+      flex-direction: column; transition: opacity 0.5s;
+    }
+    #login-screen.fade-out { opacity: 0; pointer-events: none; }
+    #login-screen::after {
+      content: ''; position: absolute; inset: 0;
+      background-image: linear-gradient(rgba(0,255,231,0.04) 1px, transparent 1px), linear-gradient(90deg, rgba(0,255,231,0.04) 1px, transparent 1px);
+      background-size: 48px 48px; pointer-events: none;
+    }
+    .login-box {
+      position: relative; z-index: 1; background: var(--card-bg);
+      border: 1px solid rgba(0,255,231,0.25); border-radius: 8px;
+      padding: 48px 44px 40px; width: min(420px, 92vw);
+      box-shadow: 0 0 60px rgba(0,255,231,0.08), 0 0 120px rgba(0,0,0,0.8);
+      display: flex; flex-direction: column; align-items: center; gap: 28px;
+    }
+    .login-logo {
+      font-family: 'Press Start 2P', monospace; font-size: clamp(14px,3vw,22px);
+      color: #fff; text-shadow: 0 0 10px var(--neon-cyan), 0 0 30px var(--neon-cyan);
+      letter-spacing: 3px; text-align: center; line-height: 1.6; animation: flicker 6s infinite;
+    }
+    .login-logo span { color: var(--neon-pink); text-shadow: 0 0 10px var(--neon-pink), 0 0 30px var(--neon-pink); }
+    .login-subtitle { font-size: 11px; letter-spacing: 4px; text-transform: uppercase; color: var(--dim); font-weight: 600; margin-top: -16px; }
+    .login-fields { width: 100%; display: flex; flex-direction: column; gap: 14px; }
+    .login-field { display: flex; flex-direction: column; gap: 6px; }
+    .login-label { font-family: 'Press Start 2P', monospace; font-size: 8px; color: var(--neon-cyan); letter-spacing: 2px; opacity: 0.7; }
+    .login-input {
+      background: rgba(0,255,231,0.04); border: 1px solid rgba(0,255,231,0.2); border-radius: 4px;
+      padding: 12px 14px; color: #fff; font-family: 'Rajdhani', sans-serif; font-size: 17px;
+      font-weight: 600; outline: none; transition: border-color 0.2s, box-shadow 0.2s; width: 100%;
+    }
+    .login-input:focus { border-color: var(--neon-cyan); box-shadow: 0 0 14px rgba(0,255,231,0.2); }
+    .login-btn {
+      width: 100%; background: transparent; border: 1px solid var(--neon-cyan); color: var(--neon-cyan);
+      font-family: 'Press Start 2P', monospace; font-size: 10px; letter-spacing: 2px;
+      padding: 14px; border-radius: 4px; cursor: pointer; transition: all 0.2s; margin-top: 4px;
+    }
+    .login-btn:hover { background: var(--neon-cyan); color: var(--bg); box-shadow: 0 0 24px rgba(0,255,231,0.35); }
+    .login-error {
+      font-family: 'Press Start 2P', monospace; font-size: 8px; color: var(--neon-pink);
+      letter-spacing: 1px; text-align: center; min-height: 14px;
+    }
+    .login-error.shake { animation: shake 0.3s ease; }
+    @keyframes shake {
+      0%,100%{transform:translateX(0)} 20%{transform:translateX(-6px)}
+      40%{transform:translateX(6px)} 60%{transform:translateX(-4px)} 80%{transform:translateX(4px)}
+    }
+    #vault-content { display: none; }
+    #vault-content.unlocked { display: block; }
+  </style>
+</head>
+<body>
+
+  <!-- LOGIN SCREEN -->
+  <div id="login-screen">
+    <div class="login-box">
+      <div class="login-logo">ARCADE <span>VAULT</span></div>
+      <div class="login-subtitle">Members Only</div>
+      <div class="login-fields">
+        <div class="login-field">
+          <label class="login-label">Username</label>
+          <input class="login-input" id="login-user" type="text" placeholder="enter username" autocomplete="off" />
+        </div>
+        <div class="login-field">
+          <label class="login-label">Password</label>
+          <input class="login-input" id="login-pass" type="password" placeholder="enter password" />
+        </div>
+      </div>
+      <div class="login-error" id="login-error"></div>
+      <button class="login-btn" onclick="doLogin()">▶ ENTER VAULT</button>
+    </div>
+  </div>
+
+  <div id="vault-content">
+
+  <header>
+    <div class="logo-wrap">
+      <div class="logo">ARCADE <span>VAULT</span></div>
+    </div>
+    <div class="tagline">Your Underground Game Hub</div>
+    <div class="coin-row">▶ INSERT COIN TO PLAY ◀</div>
+  </header>
+
+  <div class="controls">
+    <input class="search-box" id="searchInput" type="text" placeholder="🔍  Search games..." oninput="filterGames()" />
+    <div class="filter-btns">
+      <button class="filter-btn active" data-cat="all"       onclick="setFilter('all')">All</button>
+      <button class="filter-btn"        data-cat="action"    onclick="setFilter('action')">Action</button>
+      <button class="filter-btn"        data-cat="sports"    onclick="setFilter('sports')">Sports</button>
+      <button class="filter-btn"        data-cat="racing"    onclick="setFilter('racing')">Racing</button>
+      <button class="filter-btn"        data-cat="adventure" onclick="setFilter('adventure')">Adventure</button>
+      <button class="filter-btn"        data-cat="puzzle"    onclick="setFilter('puzzle')">Puzzle</button>
+    </div>
+  </div>
+
+  <div class="game-count" id="gameCount"></div>
+
+  <div class="grid" id="gameGrid"></div>
+
+  <!-- Modal -->
+  <div id="modal">
+    <div class="modal-bar">
+      <div class="modal-title" id="modalTitle">PLAYING</div>
+      <div class="modal-actions">
+        <button class="modal-btn" onclick="toggleFullscreen()">⛶ Fullscreen</button>
+        <button class="close-btn" onclick="closeModal()">✕ EXIT</button>
+      </div>
+    </div>
+    <iframe id="game-frame" allowfullscreen sandbox="allow-scripts allow-same-origin allow-pointer-lock allow-popups allow-forms"></iframe>
+  </div>
+
+  </div><!-- end vault-content -->
+  <footer>© ARCADE VAULT — ALL GAMES AVAILABLE 24/7 — NO QUARTERS NEEDED</footer>
+
+  <script>
+    const GAMES = [
+      {
+        id: 'hollow-knight',
+        title: 'Hollow Knight',
+        cat: 'adventure',
+        desc: 'Explore a vast underground kingdom. A challenging metroidvania with precise combat and deep lore.',
+        emoji: '🦋',
+        file: 'Hollow_Knight-2-1__1___2_.html'
+      },
+
+      {
+        id: 'slope-plus',
+        title: 'Slope Plus',
+        cat: 'action',
+        desc: 'Race down an endless slope at breakneck speed. Dodge obstacles and survive as long as you can.',
+        emoji: '🎱',
+        file: 'https://milesma2639-rgb.github.io/Slope/'
+      },
+      {
+        id: 'drive-mad',
+        title: 'Drive Mad',
+        cat: 'racing',
+        desc: 'Conquer wild physics-based driving courses. Flip, crash, and keep your wheels on the ground.',
+        emoji: '🚗',
+        file: 'cldrivemady.html'
+      },
+      {
+        id: 'polytrack',
+        title: 'Polytrack',
+        cat: 'racing',
+        desc: 'Build and race tracks in a minimalist low-poly world. Fast, clean, and addictive.',
+        emoji: '🏎️',
+        file: 'clpolytrackworksnow.html'
+      },
+      {
+        id: 'escape-road-2',
+        title: 'Escape Road City 2',
+        cat: 'racing',
+        desc: 'Evade the cops across a sprawling city. Stay one step ahead or get caught.',
+        emoji: '🚔',
+        file: 'clescaperoadcity2.html'
+      },
+
+      {
+        id: 'bank-robbery-2',
+        title: 'Bank Robbery 2',
+        cat: 'action',
+        desc: 'The sequel is here. Bigger vaults, tougher guards, and higher stakes.',
+        emoji: '💰',
+        file: 'clbankrobbery2.html'
+      },
+      {
+        id: 'angry-birds',
+        title: 'Angry Birds',
+        cat: 'puzzle',
+        desc: 'Fling birds at pig fortresses. Classic physics-based destruction in your browser.',
+        emoji: '🐦',
+        file: 'clangrybirds.html'
+      },
+      {
+        id: 'archery-world-tour',
+        title: 'Archery World Tour',
+        cat: 'sports',
+        desc: 'Take aim and hit perfect bullseyes across stunning global locations.',
+        emoji: '🏹',
+        file: 'clarcheryworldtour.html'
+      },
+      {
+        id: 'basket-random',
+        title: 'Basket Random',
+        cat: 'sports',
+        desc: 'Chaotic one-button basketball with ragdoll physics. Anything can happen!',
+        emoji: '🏀',
+        file: 'clbasketrandom.html'
+      },
+      {
+        id: 'ragdoll-hit',
+        title: 'Ragdoll Hit',
+        cat: 'action',
+        desc: 'Send ragdolls flying with satisfying physics-based combat. Pure destruction.',
+        emoji: '👊',
+        file: 'clragollhit.html'
+      },
+      {
+        id: 'ragdoll-archers',
+        title: 'Ragdoll Archers',
+        cat: 'action',
+        desc: 'Wobbly archers battle it out. Aim carefully — your limbs have other ideas.',
+        emoji: '🎯',
+        file: 'https://milesma2639-rgb.github.io/ragdoll-archers/'
+      },
+
+    ];
+
+    let activeFilter = 'all';
+
+    const catBg = {
+      action: 'bg-action',
+      sports: 'bg-sports',
+      racing: 'bg-racing',
+      idle: 'bg-idle',
+      adventure: 'bg-adventure',
+      io: 'bg-io',
+      puzzle: 'bg-puzzle'
+    };
+
+    function renderGames(games) {
+      const grid = document.getElementById('gameGrid');
+      grid.innerHTML = '';
+      games.forEach((g, i) => {
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.setAttribute('data-cat', g.cat);
+        card.style.animationDelay = (i * 0.04) + 's';
+        card.innerHTML = `
+          <div class="card-thumb ${catBg[g.cat] || 'bg-io'}">${g.emoji}</div>
+          <div class="card-body">
+            <div class="card-cat">${g.cat}</div>
+            <div class="card-title">${g.title}</div>
+            <div class="card-desc">${g.desc}</div>
+            <button class="play-btn">▶ PLAY</button>
+          </div>
+        `;
+        card.addEventListener('click', () => openGame(g));
+        grid.appendChild(card);
+      });
+      document.getElementById('gameCount').textContent = `${games.length} game${games.length !== 1 ? 's' : ''} available`;
+    }
+
+    function getFiltered() {
+      const query = document.getElementById('searchInput').value.toLowerCase();
+      return GAMES.filter(g => {
+        const matchCat = activeFilter === 'all' || g.cat === activeFilter;
+        const matchSearch = !query || g.title.toLowerCase().includes(query) || g.cat.toLowerCase().includes(query) || g.desc.toLowerCase().includes(query);
+        return matchCat && matchSearch;
+      });
+    }
+
+    function setFilter(cat) {
+      activeFilter = cat;
+      document.querySelectorAll('.filter-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.cat === cat);
+      });
+      renderGames(getFiltered());
+    }
+
+    function filterGames() {
+      renderGames(getFiltered());
+    }
+
+    function openGame(game) {
+      if (game.file.startsWith('http')) {
+        window.open(game.file, '_blank');
+        return;
+      }
+      document.getElementById('modalTitle').textContent = game.title.toUpperCase();
+      document.getElementById('game-frame').src = game.file;
+      document.getElementById('modal').classList.add('open');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function closeModal() {
+      document.getElementById('modal').classList.remove('open');
+      document.getElementById('game-frame').src = '';
+      document.body.style.overflow = '';
+    }
+
+    function toggleFullscreen() {
+      const modal = document.getElementById('modal');
+      if (!document.fullscreenElement) {
+        modal.requestFullscreen && modal.requestFullscreen();
+      } else {
+        document.exitFullscreen && document.exitFullscreen();
+      }
+    }
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Escape') closeModal();
+    });
+
+    // Init
+
+    const BASIC_GAMES = ['ragdoll-archers', 'archery-world-tour', 'drive-mad', 'polytrack', 'basket-random'];
+
+    function doLogin() {
+      const user = document.getElementById('login-user').value.trim();
+      const pass = document.getElementById('login-pass').value.trim();
+      const err  = document.getElementById('login-error');
+
+      let role = null;
+      if ((user === 'admin' && pass === 'admingames') || (user === 'member' && pass === 'membergames')) role = 'full';
+      else if (user === 'basic' && pass === 'basicgames') role = 'basic';
+
+      if (role) {
+        document.getElementById('login-screen').classList.add('fade-out');
+        setTimeout(() => {
+          document.getElementById('login-screen').remove();
+          document.getElementById('vault-content').classList.add('unlocked');
+          const games = role === 'basic' ? GAMES.filter(g => BASIC_GAMES.includes(g.id)) : GAMES;
+          if (role === 'basic') {
+            document.querySelector('.filter-btns').style.display = 'none';
+            const badge = document.createElement('div');
+            badge.style.cssText = 'font-family:"Press Start 2P",monospace;font-size:8px;color:var(--neon-yellow);letter-spacing:2px;padding:6px 14px;border:1px solid var(--neon-yellow);border-radius:3px;opacity:0.7;';
+            badge.textContent = '★ BASIC ACCESS';
+            document.querySelector('.controls').appendChild(badge);
+          }
+          renderGames(games);
+        }, 500);
+      } else {
+        err.textContent = 'ACCESS DENIED';
+        err.classList.remove('shake');
+        void err.offsetWidth;
+        err.classList.add('shake');
+        document.getElementById('login-pass').value = '';
+      }
+    }
+
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Enter') {
+        const ls = document.getElementById('login-screen');
+        if (ls && !ls.classList.contains('fade-out')) doLogin();
+        else if (document.getElementById('modal') && document.getElementById('modal').classList.contains('open')) closeModal();
+      }
+    });
+
+    // renderGames called after login
+  </script>
+</body>
+</html>
